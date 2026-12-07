@@ -1,5 +1,18 @@
 // Keep the preload's runtime imports free of validation and server dependencies.
 export const channels = {
+  teamGet: 'constella:team:get',
+  teamConfigure: 'constella:team:configure',
+  teamSignIn: 'constella:team:sign-in',
+  teamSignUp: 'constella:team:sign-up',
+  teamSignOut: 'constella:team:sign-out',
+  teamRpc: 'constella:team:rpc',
+  teamPublish: 'constella:team:publish',
+  teamSetRunner: 'constella:team:set-runner',
+  teamCommand: 'constella:team:command',
+  teamCreateTask: 'constella:team:create-task',
+  teamUpdateTask: 'constella:team:update-task',
+  teamDashboard: 'constella:team:dashboard',
+  teamChanged: 'constella:team:changed',
   terminalList: 'constella:terminal:list',
   terminalRead: 'constella:terminal:read',
   terminalInput: 'constella:terminal:input',

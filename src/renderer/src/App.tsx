@@ -1,5 +1,6 @@
 import type React from 'react'
 import { TerminalsPage } from './Terminals'
+import { TeamPage } from './Team'
 import { TerminalPane } from './components/TerminalPane'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'motion/react'
@@ -209,6 +210,7 @@ function Sidebar() {
             <Terminal size={17} />
             Terminals
           </NavLink>
+          <NavLink to="/team"><Layers3 size={17} />Team workspace</NavLink>
           <NavLink to="/playground">
             <FlaskConical size={17} />
             Connectivity lab
@@ -521,6 +523,7 @@ export function App() {
         <Routes location={location} key={location.pathname}>
           <Route path="/" element={<Navigate to="/projects" replace />} />
           <Route path="/terminals" element={<TerminalsPage />} />
+          <Route path="/team/*" element={<TeamPage />} />
           <Route path="/playground" element={<Playground />} />
           <Route path="/integration" element={<IntegrationNotes />} />
           <Route path="/projects" element={<ProjectsPage />} />

@@ -7,7 +7,7 @@ module.exports = async function captureUi(window, prefix, name, options = {}) {
   if (!prefix) return
   mkdirSync(dirname(prefix), { recursive: true })
   const original = window.getBounds()
-  const scrollTargets = '.projects-page, .project-board-page, .catalog-page, .node-chat, .node-scroll, .graph-details'
+  const scrollTargets = '.projects-page, .project-board-page, .catalog-page, .node-chat, .node-scroll, .graph-details, .team-page'
   const scrollPositions = await window.webContents.executeJavaScript(
     `Array.from(document.querySelectorAll(${JSON.stringify(scrollTargets)}), el => el.scrollTop)`,
   )

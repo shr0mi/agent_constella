@@ -336,7 +336,7 @@ app
     await window.loadFile(join(root, 'out/renderer/index.html'), {
       hash: route,
     })
-    const run = (code) => window.webContents.executeJavaScript(code)
+    const run = (code) => window.webContents.executeJavaScript(code).catch(error => {console.error('Failed UI action:',code);throw error})
     async function until(code) {
       for (let n = 0; n < 400; n++) {
         if (await run(code)) return
@@ -345,6 +345,12 @@ app
       throw new Error(
         `DOM check failed: ${code}\n${JSON.stringify(await run('({review:document.querySelector(".workflow-review")?.outerHTML,controls:document.querySelector(".workflow-controls")?.textContent,selection:document.querySelector(".graph-details h2")?.textContent})'))}`,
       )
+    }
+    async function selectWorkflowItem(index) {
+      await run(`Array.from(document.querySelectorAll('[role="tab"]')).find(b=>b.textContent.trim().startsWith('Workflow')).click()`)
+      await new Promise(resolve=>setTimeout(resolve,30))
+      await run(`document.querySelectorAll('.graph-structure > button')[${index}].click()`)
+      await run(`Array.from(document.querySelectorAll('[role="tab"]')).find(b=>b.textContent.trim()==='Step').click()`)
     }
     const click = (text) =>
       run(
@@ -355,7 +361,7 @@ app
         `{const el=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(${kind === 'select' ? 'HTMLSelectElement' : 'HTMLTextAreaElement'}.prototype,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('${kind === 'select' ? 'change' : 'input'}',{bubbles:true}));}`,
       )
     await until(
-      'document.querySelectorAll(".workflow-node").length===6 && !!document.querySelector(".workflow-controls .workflow-progress")',
+      'document.querySelectorAll(".workflow-node").length===6 && !!document.querySelector(".workflow-controls .journey-track")',
     )
     await until('document.querySelector(".sidebar-sessions")?.textContent.includes("Run an agent node")')
     await run('location.hash="/agents"')
@@ -370,13 +376,16 @@ app
     await run('location.hash="/skills"')
     await until('document.querySelectorAll(".catalog-card").length===4')
     await captureUi(window, process.env.CONSTELLA_WORKFLOW_SCREENSHOT, 'skills')
-    assert.equal(
-      await run('document.querySelectorAll(".catalog-source").length'),
-      4,
-    )
+    for (let index=0;index<4;index++) {
+      await run(`document.querySelectorAll('.catalog-card')[${index}].click()`)
+      await until('!!document.querySelector(".detail-facts")')
+      assert(await run('document.querySelector(".detail-facts").textContent.includes("License")'))
+      await run(`Array.from(document.querySelectorAll('button')).find(b=>b.getAttribute('aria-label')==='Close details').click()`)
+      await until('!document.querySelector(".detail-facts")')
+    }
     await run(`location.hash=${JSON.stringify(route)}`)
     await until(
-      'document.querySelectorAll(".workflow-node").length===6 && !!document.querySelector(".workflow-controls .workflow-progress")',
+      'document.querySelectorAll(".workflow-node").length===6 && !!document.querySelector(".workflow-controls .journey-track")',
     )
     assert.equal(
       await run(
@@ -396,9 +405,7 @@ app
       false,
     )
     assert.equal(graphs.get(identity).revision, revisionBeforeView)
-    await run(
-      'document.querySelectorAll(".graph-structure > button")[3].click()',
-    )
+    await selectWorkflowItem(3)
     await until('!!document.querySelector(".graph-run-node")')
     await until(
       'document.querySelector("#graph-node-profile")?.options.length===3',
@@ -414,9 +421,7 @@ app
       ['Default agent', 'backend-sensei · Global', 'frontend-master · Global'],
     )
     assert(await run('document.querySelector(".graph-run-node").disabled'))
-    await run(
-      'document.querySelectorAll(".graph-structure > button")[1].click()',
-    )
+    await selectWorkflowItem(1)
     await until(
       '!!document.querySelector(".graph-run-node") && !document.querySelector(".graph-run-node").disabled',
     )
@@ -553,7 +558,7 @@ app
     await run(
       'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))',
     )
-    await click('Request changes & revise')
+    await click('Ask for changes')
     for (let n = 0; n < 400; n++) {
       if (
         calls.filter((call) => call.name === a.data.title).length >= 3 &&
@@ -595,7 +600,7 @@ app
       `ui-thread-${a.data.title}`,
     )
     assert.notEqual(scheduler.get(identity).nodes[end.id].status, 'completed')
-    await click('Approve review')
+    await click('Approve')
     await until(
       'document.querySelectorAll(".workflow-node.state-completed").length===6',
     )
@@ -605,7 +610,7 @@ app
       'doing',
     )
     await run(`location.hash=${JSON.stringify(`/projects/${project.id}`)}`)
-    await until('!!document.querySelector(".task-workflow-badge.completed")')
+    await until('!!document.querySelector(".task-status-chip.tone-merge")')
     assert(await run('document.querySelector(".task-card select").disabled'))
     await run(`location.hash=${JSON.stringify(route)}`)
     await until(
@@ -613,11 +618,11 @@ app
     )
     assert.equal(
       await run(
-        'document.querySelector(".workflow-integration-hint").textContent.includes("Integrate branch")',
+        'document.querySelector(".workflow-integration-hint").textContent.includes("Integrate merges")',
       ),
       true,
     )
-    assert.equal(await run('Array.from(document.querySelectorAll(".workflow-control-actions button")).find(button=>button.getAttribute("aria-label")==="Open task workspace in IDE").textContent.trim()'), 'Open in IDE')
+    assert.equal(await run('Array.from(document.querySelectorAll(".workflow-control-actions button")).find(button=>button.getAttribute("aria-label")==="Open task workspace in IDE").getAttribute("aria-label")'), 'Open task workspace in IDE')
     await click('Integrate branch')
     await until('document.querySelector(".integration-dialog")?.open')
     await click('Preview integration')

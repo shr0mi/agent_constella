@@ -25,6 +25,18 @@ coordinated agent workflows, reviewed code, and integrated branches.
 
 </div>
 
+## Team orchestration
+
+The optional **Team workspace** adds Supabase accounts, team roles, a shared task tree, and work from multiple computers. Nodes can be assigned to teammates, who work on their own machines, either manually in their IDE or through their own native Codex/Claude installation. Independent nodes can run at the same time; accepted Git contributions supply the actual code to dependent nodes.
+
+The original project creation, board, visual tree editor, AI managers, profiles, skills, native terminals and personal workflows remain available. Authorized teammates can import a shared tree into the original editor, use manual or AI planning, and explicitly publish permitted edits. Admins set Member levels: Seniors can edit Junior-owned nodes, Juniors edit their own, and Admins retain full control. Team workspace has separate sign-in and signup screens.
+
+Start with the [complete setup and three-person workflow guide](docs/team-runbook.md). The [implementation plan and status](plan.md) explains the architecture, tables, safeguards, checks and remaining pilot limits.
+
+The public Supabase connection is preconfigured in this checkout’s ignored `.env`. Create an app account in Team workspace, create a team and share a repository whose approved development branch is already published. Other Members open their own clones in Projects and connect them to that shared project. Each person keeps their app open while coordinating their own active work; no computer must run the entire project.
+
+Supabase is the only hosted application backend. No secret/service-role key is needed. Sharing a project and finishing a node do not push Git commits. **Integrate & publish** explicitly publishes accepted code to the approved development branch; **Verify changes already merged in Git** checks an existing remote merge without pushing. Team integration rejects main/master targets.
+
 [![AgentConstella project board showing planned tasks, a workflow waiting for human review, and an integrated task](docs/assets/screenshots/project-board.png)](docs/assets/screenshots/project-board.png)
 
 <p align="center"><sub>The current desktop interface, shown with disposable demo projects. Click any screenshot to inspect it at full size.</sub></p>
@@ -35,7 +47,7 @@ Coding with several agents means keeping track of more than prompts: which task 
 
 **AgentConstella brings that work into one desktop workspace.** Organize a repository on a Kanban board, draw its task workflows, and run your installed Codex CLI or Claude Code in native terminals. Each coding node gets its own Git branch and worktree. Review the combined result, request changes, and explicitly integrate it into your base branch.
 
-Built for an individual developer coordinating human and agent work across local repositories.
+Built for developers coordinating human and agent work across local repositories, with optional shared team planning and review.
 
 | Capability | What it gives you |
 | --- | --- |

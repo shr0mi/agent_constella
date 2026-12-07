@@ -17,6 +17,7 @@ type Grant = {
   scope: ManagerScope
   role: 'manager' | 'worker'
   onDone?: (summary: string) => Promise<void>
+  readContext?: (tool: 'workspace_get_context' | 'graph_get', input: unknown) => unknown
 }
 const readTools = new Set<ManagerToolName>([
   'workspace_get_context',
@@ -112,12 +113,13 @@ export class LocalMcpServer {
                       'The app session has expired. No edit was applied.',
                     )
                 }
-                const value = await this.tools.call(
-                  grant.scope,
-                  name,
-                  input,
-                  authorize,
-                )
+                authorize()
+                // A distributed worker reads its authenticated shared-node snapshot;
+                // managers and ordinary local workers retain the original tool path.
+                const value = grant.role === 'worker' && grant.readContext && (name === 'workspace_get_context' || name === 'graph_get')
+                  ? grant.readContext(name, input)
+                  : await this.tools.call(grant.scope, name, input, authorize)
+                authorize()
                 return {
                   content: [
                     { type: 'text' as const, text: JSON.stringify(value) },
@@ -190,11 +192,12 @@ export class LocalMcpServer {
     raw: ManagerScope,
     role: Grant['role'] = 'manager',
     onDone?: Grant['onDone'],
+    readContext?: Grant['readContext'],
   ) {
     if (!this.url) throw new Error('Local MCP server is not running')
     const scope = this.tools.scope(raw),
       token = randomBytes(32).toString('hex')
-    this.grants.set(token, { scope, role, onDone })
+    this.grants.set(token, { scope, role, onDone, readContext })
     const options: AgentOptions = {
       mcp: { url: this.url, token },
     }

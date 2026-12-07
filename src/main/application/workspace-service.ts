@@ -464,7 +464,9 @@ export class WorkspaceService {
     return true
   }
 
-  createTask(raw: unknown): Task {
+  // A trusted team runner supplies the shared task UUID for crash-safe imports.
+  // IPC callers still pass only raw input and receive a generated UUID.
+  createTask(raw: unknown, id: string = randomUUID()): Task {
     const { projectId, ...fields } = createTaskSchema.parse(raw)
     return this.commit(() => {
       this.project(projectId)
@@ -473,7 +475,6 @@ export class WorkspaceService {
           'WORKFLOW_STATUS', 'Tasks become Done only after integration.',
           'Create the task in To Do or Doing, then run and integrate it.',
         )
-      const id = randomUUID()
       this.validateDependencies(projectId, id, fields.dependencyIds)
       const now = new Date().toISOString()
       return this.db

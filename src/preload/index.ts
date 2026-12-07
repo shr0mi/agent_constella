@@ -4,9 +4,29 @@ import { channels } from '../shared/ipc'
 import type { WorkspaceSnapshot } from '../shared/workspace'
 import type { GraphIdentity } from '../shared/graph'
 import type { ManagerScope } from '../shared/manager'
+import type { TeamSnapshot } from '../shared/team'
 
 // Expose named operations only. The renderer cannot access ipcRenderer, credentials, or Node.
 const bridge: ConstellaBridge = {
+  team: {
+    get: () => ipcRenderer.invoke(channels.teamGet),
+    configure: input => ipcRenderer.invoke(channels.teamConfigure, input),
+    signIn: input => ipcRenderer.invoke(channels.teamSignIn, input),
+    signUp: input => ipcRenderer.invoke(channels.teamSignUp, input),
+    signOut: () => ipcRenderer.invoke(channels.teamSignOut),
+    rpc: input => ipcRenderer.invoke(channels.teamRpc, input),
+    publish: input => ipcRenderer.invoke(channels.teamPublish, input),
+    setRunner: input => ipcRenderer.invoke(channels.teamSetRunner, input),
+    command: input => ipcRenderer.invoke(channels.teamCommand, input),
+    createTask: input => ipcRenderer.invoke(channels.teamCreateTask, input),
+    updateTask: input => ipcRenderer.invoke(channels.teamUpdateTask, input),
+    openDashboard: () => ipcRenderer.invoke(channels.teamDashboard),
+    onChange(callback) {
+      const listener = (_event: Electron.IpcRendererEvent, state: TeamSnapshot) => callback(state)
+      ipcRenderer.on(channels.teamChanged, listener)
+      return () => ipcRenderer.removeListener(channels.teamChanged, listener)
+    },
+  },
   terminal: {
     list: () => ipcRenderer.invoke(channels.terminalList),
     read: input => ipcRenderer.invoke(channels.terminalRead, input),

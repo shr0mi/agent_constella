@@ -1309,3 +1309,19 @@ function removeTemp(path: string) {
     if (process.platform !== 'win32') throw error
   }
 }
+
+it('gives only distributed workers an isolated shared-context reader while preserving normal manager tools and credential revocation', async () => {
+  const f=await fixture(),server=new LocalMcpServer(f.tools)
+  servers.push(server);await server.start()
+  const reader=vi.fn((tool:string)=>({shared:true,tool,taskId:f.task.id,graphRevision:17}))
+  const grant=server.issue(f.scope,'worker',async()=>{},reader)
+  const client=new Client({name:'shared-worker-test',version:'1'});clients.push(client)
+  await client.connect(new StreamableHTTPClientTransport(new URL(grant.options.mcp!.url),{requestInit:{headers:{Authorization:`Bearer ${grant.options.mcp!.token}`}}}))
+  const result=await client.callTool({name:'workspace_get_context',arguments:{}})
+  expect(JSON.parse((result.content as {text:string}[])[0].text)).toMatchObject({shared:true,taskId:f.task.id,graphRevision:17})
+  const tools=(await client.listTools()).tools.map(t=>t.name)
+  expect(tools).toContain('agent_report_done');expect(tools).not.toContain('graph_apply_changes');expect(tools).not.toContain('project_update')
+  grant.release()
+  await expect(client.callTool({name:'graph_get',arguments:{taskId:f.task.id}})).rejects.toThrow()
+  expect(reader).toHaveBeenCalledTimes(1)
+})

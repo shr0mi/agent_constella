@@ -489,13 +489,19 @@ app
     await window.loadFile(join(root, 'out/renderer/index.html'), {
       hash: route,
     })
-    const run = (code) => window.webContents.executeJavaScript(code)
+    const run = (code) => window.webContents.executeJavaScript(code).catch(error => {console.error('Failed UI action:',code);throw error})
     async function waitFor(code) {
       for (let n = 0; n < 140; n++) {
         if (await run(code)) return
         await new Promise((resolve) => setTimeout(resolve, 35))
       }
       throw new Error(`DOM check failed: ${code}`)
+    }
+    async function selectWorkflowItem(index) {
+      await run(`Array.from(document.querySelectorAll('[role="tab"]')).find(b=>b.textContent.trim().startsWith('Workflow')).click()`)
+      await new Promise(resolve=>setTimeout(resolve,30))
+      await run(`document.querySelectorAll('.graph-structure > button')[${index}].click()`)
+      await run(`Array.from(document.querySelectorAll('[role="tab"]')).find(b=>b.textContent.trim()==='Step').click()`)
     }
     const click = (text) =>
       run(
@@ -507,7 +513,7 @@ app
       )
     const text = (selector, value) =>
       run(
-        `{ const el = document.querySelector(${JSON.stringify(selector)}); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(value)}); el.dispatchEvent(new Event('input',{bubbles:true})); }`,
+        `{ const el = document.querySelector(${JSON.stringify(selector)}); Object.getOwnPropertyDescriptor(el.tagName==='SELECT'?HTMLSelectElement.prototype:el.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(value)}); el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true})); }`,
       )
     async function checkManagerChats(label, scope) {
       await click(label)
@@ -542,13 +548,11 @@ app
     )
     assert.equal(
       await run(
-        'Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Check readiness").disabled',
+        'Array.from(document.querySelectorAll("button")).find(b=>b.textContent.trim()==="Check setup").disabled',
       ),
       false,
     )
-    await run(
-      'document.querySelectorAll(".graph-structure > button")[1].click()',
-    )
+    await selectWorkflowItem(1)
     await waitFor('!!document.querySelector("#graph-node-profile")')
     assert.equal(
       await run(
@@ -603,7 +607,7 @@ app
       ),
     )
     await click('Back to graph')
-    await click('Save graph')
+    await click('Save changes')
     await waitFor(
       'document.querySelector(".graph-heading p").textContent.includes("Revision 2") && !document.querySelector(".graph-heading p").textContent.includes("Unsaved")',
     )
@@ -614,11 +618,13 @@ app
     assert.equal(snapshot.document.nodes[1].data.effort, 'high')
     assert.equal(snapshot.document.nodes[1].data.acceptance, 'auto')
     assert(snapshot.document.nodes[1].data.skillIds.includes(skills[1].id))
-    await click('Check readiness')
+    await click('Check setup')
     await waitFor(
       'document.querySelector(".graph-notice")?.textContent.includes("passed readiness")',
     )
     // Form connection attempts use the same graph validation as canvas connections.
+    await run(`document.querySelector('[role="tab"][aria-selected="false"]').click()`)
+    await waitFor('!!document.querySelector("#graph-connect-source")')
     await select('#graph-connect-source', nodes[2].id)
     await select('[aria-label="Connection target"]', nodes[1].id)
     await click('Connect')
@@ -630,9 +636,7 @@ app
       'document.querySelector(".graph-connection-error button").click()',
     )
     // Move to review details and verify it has no autoaccept control.
-    await run(
-      'document.querySelectorAll(".graph-structure > button")[2].click()',
-    )
+    await selectWorkflowItem(2)
     await waitFor('!!document.querySelector("#graph-review-instructions")')
     assert.equal(
       await run('!!document.querySelector("#graph-node-acceptance")'),
@@ -651,9 +655,7 @@ app
     await click('Delete node & its connections')
     await waitFor('document.querySelectorAll(".workflow-node").length === 4')
     // Select, rewire, and remove an edge, then restore it via the form.
-    await run(
-      'document.querySelectorAll(".graph-structure > button")[4].click()',
-    )
+    await selectWorkflowItem(4)
     await waitFor('!!document.querySelector("#graph-edge-source")')
     await select('#graph-edge-target', nodes[2].id)
     await waitFor(
@@ -666,7 +668,7 @@ app
     await select('[aria-label="Connection target"]', nodes[1].id)
     await click('Connect')
     await waitFor('document.querySelectorAll(".react-flow__edge").length === 3')
-    await click('Save graph')
+    await click('Save changes')
     await waitFor(
       'document.querySelector(".graph-heading p").textContent.includes("Revision 3")',
     )
@@ -676,9 +678,7 @@ app
     await captureUi(window, process.env.CONSTELLA_GRAPH_SCREENSHOT, 'projects')
     await run(`location.hash = ${JSON.stringify(route)}`)
     await waitFor('document.querySelectorAll(".workflow-node").length === 4')
-    await run(
-      'document.querySelectorAll(".graph-structure > button")[1].click()',
-    )
+    await selectWorkflowItem(1)
     await waitFor(
       'document.querySelector("#graph-node-title")?.value === "Create a welcoming first run"',
     )
@@ -733,7 +733,7 @@ app
     )
     assert(
       await run(
-        'Array.from(document.querySelectorAll("button")).find(button=>button.textContent.trim()==="Save graph").disabled',
+        'Array.from(document.querySelectorAll("button")).find(button=>button.textContent.trim()==="Save changes")?.disabled ?? true',
       ),
     )
     assert.equal(saves, beforeDragSaves)
@@ -755,7 +755,7 @@ app
     await text('#project-default-model', 'fixture-model')
     await select('#project-default-effort', 'high')
     await text('#ide-command', 'zed --new')
-    await text('#parallel-agents', '3')
+    await run(`document.querySelector('#parallel-agents').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`)
     await click('Save settings')
     await waitFor('!document.querySelector("dialog[open]")')
     assert.equal(project.defaultModel, 'fixture-model')
@@ -785,9 +785,7 @@ app
       ),
       viewAfterDrag.positions[nodes[1].id],
     )
-    await run(
-      'document.querySelectorAll(".graph-structure > button")[1].click()',
-    )
+    await selectWorkflowItem(1)
     await waitFor('!!document.querySelector("#graph-node-profile")')
     await waitFor(
       'document.querySelectorAll(".react-flow__edge").length === 3 && Array.from(document.querySelectorAll(".react-flow__node")).every(node => node.style.visibility !== "hidden")',

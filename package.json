@@ -18,11 +18,13 @@
     "test": "node scripts/run-tests.mjs",
     "test:graph-ui": "npm run build && electron scripts/check-graph-ui.cjs",
     "test:workflow-ui": "npm run build && electron scripts/check-workflow-ui.cjs",
+    "test:team-ui": "npm run build && electron scripts/check-team-ui.cjs",
     "probe:terminal": "npm test -- tests/terminal.test.ts",
     "test:terminal-ui": "npm run build && electron scripts/check-terminal-ui.cjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@supabase/supabase-js": "2.119.2",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/addon-serialize": "0.14.0",
     "@xterm/addon-webgl": "0.19.0",

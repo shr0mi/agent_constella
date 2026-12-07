@@ -5,6 +5,7 @@ import {
   ipcMain,
   Menu,
   shell,
+  safeStorage,
   type IpcMainInvokeEvent,
 } from 'electron'
 import { join, dirname } from 'node:path'
@@ -38,8 +39,10 @@ import { graphIdentitySchema } from '../shared/graph'
 import { openWorkspaceDatabase, type WorkspaceDatabase } from './db/database'
 import { ConnectivityService } from './codex/service'
 import { SessionStore } from './codex/storage'
+import { TeamService } from './team/service'
 
 const directory = dirname(fileURLToPath(import.meta.url))
+try { process.loadEnvFile(join(app.getAppPath(), '.env')) } catch { /* Team connection can also be entered in the app. */ }
 let window: BrowserWindow | null = null
 let service: ConnectivityService | undefined
 let execution: NodeExecutionService | undefined
@@ -49,6 +52,7 @@ let mcp: LocalMcpServer | undefined
 let database: WorkspaceDatabase | undefined
 let closing = false
 let terminals: TerminalHost
+let team: TeamService | undefined
 
 function handle<T>(
   channel: string,
@@ -189,6 +193,8 @@ else {
       managers.initialize()
       await managers.reconnect()
       workspace.setProjectDeletionGuard((projectId) => {
+        if (team?.hasActiveProject(projectId))
+          return 'Shared node work or integration is active on this computer.'
         if (workflow!.hasActiveProject(projectId))
           return 'A worker run, workflow transition, or integration is active in this project.'
         if (managers!.hasActiveProject(projectId))
@@ -218,6 +224,33 @@ else {
         }
       })
       execution.reconnect()
+      team = new TeamService(join(app.getPath('userData'), 'team'), {
+        available: () => safeStorage.isEncryptionAvailable(),
+        encrypt: value => safeStorage.encryptString(value),
+        decrypt: value => safeStorage.decryptString(value),
+      }, workspace, graphs, workflow, execution, terminals, {
+        catalog,
+        connect: (identity, finish, readContext) => {
+          const connection = mcp!.issue(identity, 'worker', finish, readContext)
+          return { client: new NativeCliClient(connection.options), release: connection.release }
+        },
+      })
+      team.subscribe(snapshot => {
+        if (window && !window.isDestroyed()) window.webContents.send(channels.teamChanged, snapshot)
+      })
+      void team.initialize().catch(error => console.error('Team connection initialization failed:', error instanceof Error ? error.message : String(error)))
+      handle(channels.teamGet, () => team!.refresh())
+      handle(channels.teamConfigure, input => team!.configure(input))
+      handle(channels.teamSignIn, input => team!.signIn(input))
+      handle(channels.teamSignUp, input => team!.signUp(input))
+      handle(channels.teamSignOut, () => team!.signOut())
+      handle(channels.teamRpc, input => team!.rpc(input as Parameters<TeamService['rpc']>[0]))
+      handle(channels.teamPublish, input => team!.publish(input as Parameters<TeamService['publish']>[0]))
+      handle(channels.teamSetRunner, input => team!.setRunner(input as Parameters<TeamService['setRunner']>[0]))
+      handle(channels.teamCommand, input => team!.command(input))
+      handle(channels.teamCreateTask, input => team!.createTask(input as Parameters<TeamService['createTask']>[0]))
+      handle(channels.teamUpdateTask, input => team!.updateTask(input as Parameters<TeamService['updateTask']>[0]))
+      handle(channels.teamDashboard, () => shell.openExternal(team!.dashboardUrl()))
       handle(channels.managerGet, (input) => managers!.get(input))
       handle(channels.managerList, (input) => managers!.list(input))
       handle(channels.managerNewChat, (input) => managers!.newChat(input))
@@ -235,20 +268,23 @@ else {
           window.webContents.send(channels.managerChanged, scope)
       })
       handle(channels.workflowGet, (input) => workflow!.get(input))
-      handle(channels.workflowStart, (input) => workflow!.start(input))
+      handle(channels.workflowStart, (input) => { team?.assertLocalExecution(input); return workflow!.start(input) })
       handle(channels.workflowPause, (input) => workflow!.pause(input))
-      handle(channels.workflowAccept, (input) =>
-        workflow!.accept(input, 'desktop-human'),
-      )
-      handle(channels.workflowReview, (input) =>
-        workflow!.review(input, 'desktop-human'),
-      )
+      handle(channels.workflowAccept, (input) => {
+        team?.assertLocalHumanDecision(input)
+        return workflow!.accept(input, 'desktop-human')
+      })
+      handle(channels.workflowReview, (input) => {
+        team?.assertLocalHumanDecision(input)
+        return workflow!.review(input, 'desktop-human')
+      })
       handle(channels.workflowPreview, (input) =>
         workflow!.previewIntegration(input),
       )
-      handle(channels.workflowIntegrate, (input) =>
-        workflow!.integrate(input, 'desktop-human'),
-      )
+      handle(channels.workflowIntegrate, (input) => {
+        team?.assertLocalHumanDecision(input)
+        return workflow!.integrate(input, 'desktop-human')
+      })
       workflow.subscribe((identity) => {
         if (window && !window.isDestroyed())
           window.webContents.send(channels.workflowChanged, identity)
@@ -283,7 +319,7 @@ else {
           ),
         }
       })
-      handle(channels.nodeStart, (input) => workflow!.startNode(input))
+      handle(channels.nodeStart, (input) => { team?.assertLocalExecution(input); return workflow!.startNode(input) })
       handle(channels.nodeStop, (input) => execution!.stop(input))
       handle(channels.nodeRun, (input) => execution!.getRun(input))
       handle(channels.nodeDiff, (input) => execution!.getDiff(input))
@@ -459,6 +495,7 @@ else {
     if (closing || !service) return
     event.preventDefault()
     closing = true
+    team?.shutdown()
     const deadline = new Promise<void>((resolve) => {
       setTimeout(resolve, 4_000).unref()
     })
