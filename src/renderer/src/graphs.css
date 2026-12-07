@@ -372,6 +372,32 @@
   padding: 20px;
 }
 
+.graph-node-assignment {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.graph-node-assignment h3 { margin: 0 0 8px; font-size: 14px; }
+.graph-node-assignment p { margin: 8px 0; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; color: var(--text-secondary); }
+.graph-node-assignment label { display: block; margin: 12px 0; font-size: 12px; color: var(--text-secondary); }
+.graph-node-assignment select {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.graph-node-assignment .button { width: 100%; white-space: normal; }
+.graph-node-assignment .team-node-assignment { padding: 0; border: 0; }
+.graph-node-assignment .graph-assignment-error { color: var(--danger); }
+.workflow-node-assignee { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0; font-size: 11px; line-height: 1.5; color: var(--ink); }
+.workflow-node-assignee svg { flex-shrink: 0; margin-top: 2px; }
+.workflow-node-assignee span { min-width: 0; overflow-wrap: anywhere; }
+
 .graph-settings fieldset > label,
 .graph-connect-form label {
   display: block;

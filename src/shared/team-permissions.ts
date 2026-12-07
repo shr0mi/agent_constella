@@ -1,5 +1,9 @@
 import type { TeamMember, TeamSnapshot, TeamTask } from './team'
 
+export function memberName(member?: TeamMember): string | undefined {
+  return member?.username || member?.email.split('@')[0]
+}
+
 export function memberRank(member?:TeamMember):number {
   return member?.role==='admin'?3:member?.role==='member'?(member.level==='senior'?2:1):0
 }

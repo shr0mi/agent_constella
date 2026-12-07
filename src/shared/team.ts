@@ -16,11 +16,11 @@ export const teamAuthSchema = z.object({
 export const teamCommandSchema = z.object({
   projectId: z.uuid(),
   commandId: z.uuid(),
-  action: z.enum(['task.sync', 'task.archive', 'task.restore', 'graph.save', 'workflow.start', 'workflow.pause', 'node.start', 'node.stop', 'workflow.accept', 'workflow.review', 'workflow.integrate', 'workflow.verify', 'assignment.finish', 'project.connect', 'project.distribute', 'project.settings', 'project.publishPlan', 'graph.publish', 'node.open', 'node.inspect', 'node.release', 'merge.release', 'node.assign']),
+  action: z.enum(['task.assign', 'task.sync', 'task.archive', 'task.restore', 'graph.save', 'workflow.start', 'workflow.pause', 'node.start', 'node.stop', 'workflow.accept', 'workflow.review', 'workflow.integrate', 'workflow.verify', 'assignment.finish', 'project.connect', 'project.distribute', 'project.repository', 'project.settings', 'project.publishPlan', 'graph.publish', 'node.open', 'node.inspect', 'node.release', 'merge.release', 'node.assign']),
   payload: z.record(z.string(), z.unknown()),
 }).strict()
 export interface TeamOrganization { id: string; name: string; owner_user_id: string }
-export interface TeamMember { organization_id: string; user_id: string; email: string; role: TeamRole; level?: 'senior'|'junior' }
+export interface TeamMember { organization_id: string; user_id: string; email: string; username?: string | null; role: TeamRole; level?: 'senior'|'junior' }
 export interface TeamInvitation { id: string; organization_id: string; email: string; role: TeamRole; expires_at: string; accepted_at: string | null }
 export interface TeamRunner { id: string; organization_id: string; name: string; owner_user_id: string; enabled: boolean; last_seen_at: string }
 export interface TeamTask {

@@ -61,6 +61,8 @@ import { NodeWorkspace, nodeStatus } from './NodeWorkspace'
 import { ReviewPanel, WorkflowControls } from './WorkflowControls'
 import { ManagerChat } from './ManagerChat'
 import { TimedUndoButton } from './components/Modal'
+import { GraphTeamAssignment, useGraphTeam, GraphTaskAssignment } from './GraphTeamAssignment'
+import { memberName, nodeAssignment } from '../../shared/team-permissions'
 import {
   workflowStatusLabel,
   type WorkflowNodeStatus,
@@ -79,6 +81,7 @@ type CanvasNode = Node<
     issueCount: number
     status: WorkflowNodeStatus
     attention?: string
+    assignee?: string
   },
   'workflow'
 >
@@ -120,6 +123,7 @@ function WorkflowCard({
       </div>
       <strong>{node.data.title || 'Untitled node'}</strong>
       <p>{data.subtitle}</p>
+      {data.assignee && <div className="workflow-node-assignee"><UserRound size={12}/><span>{data.assignee}</span></div>}
       <div className="workflow-node-state" role="status">
         <StatusIcon
           size={12}
@@ -165,6 +169,7 @@ function GraphEditor({
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
   const [panelTab, setPanelTab] = useState<'step' | 'workflow'>('workflow')
+  const team = useGraphTeam(projectId, taskId)
   useEffect(() => {
     setPanelTab(selectedNode || selectedEdge ? 'step' : 'workflow')
   }, [selectedNode, selectedEdge])
@@ -382,6 +387,9 @@ function GraphEditor({
       node,
       status: runtimeStatus(node),
       attention: attentionReason(node),
+      assignee: team.state?.user && team.project?.execution_mode === 'distributed' && team.task && ['agent', 'review'].includes(node.type)
+        ? memberName(team.state.members.find(m => m.organization_id === team.project!.organization_id && m.user_id === nodeAssignment(team.state!, team.task!.id, node.id)?.assignee_id)) ?? 'Unassigned'
+        : undefined,
       subtitle:
         node.type === 'agent'
           ? (catalog?.profiles.find(
@@ -897,6 +905,11 @@ function GraphEditor({
               Workflow <span>{draft.nodes.length}</span>
             </button>
           </div>
+          <GraphTaskAssignment team={team} blocked={busy || dirty || externalChange} />
+          {panelTab === 'step' && node && ['agent', 'review'].includes(node.type) && (
+            <GraphTeamAssignment key={node.id} team={team} node={node} projectId={projectId}
+              blocked={busy || dirty || externalChange || !!(task?.archivedAt ?? saved.task.archivedAt)} />
+          )}
           {panelTab === 'step' && node?.type === 'review' && workflow && (
             <ReviewPanel
               key={`review:${node.id}`}

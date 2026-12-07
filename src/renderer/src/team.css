@@ -64,6 +64,9 @@
 .team-auth a { color:var(--accent); text-underline-offset:3px; }
 .team-node-assignment { padding:0 0 16px; border-bottom:1px solid var(--line); }
 .team-node-assignment h3 { margin-top:0; }
+.team-task-assignment { padding: 0 0 16px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
+.team-task-assignment label { display: block; margin: 12px 0; }
+.team-task-assignment select { display: block; width: 100%; min-height: 38px; margin-top: 6px; padding: 8px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--surface); color: var(--ink); }
 .team-member-list>div { flex-wrap:wrap; }
 .team-member-list>div>span:first-child { flex:1; min-width:180px; overflow-wrap:anywhere; }
 

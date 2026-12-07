@@ -613,6 +613,17 @@
   opacity: 0.4;
 }
 
+.board-task-assignment { margin: 14px 0; font-size: 12px; cursor: default; }
+.board-task-owner { display: flex; align-items: flex-start; gap: 7px; margin: 0 0 8px; color: var(--ink); }
+.board-task-owner svg { flex-shrink: 0; margin-top: 2px; }
+.board-task-owner span { min-width: 0; overflow-wrap: anywhere; }
+.board-task-assignment summary { cursor: pointer; color: var(--accent); padding: 4px 0; }
+.board-task-assignment p { line-height: 1.6; overflow-wrap: anywhere; }
+.board-task-assignment label { display: block; margin: 10px 0; color: var(--text-secondary); }
+.board-task-assignment select { display: block; width: 100%; min-height: 38px; margin-top: 6px; padding: 8px; border: 1px solid var(--line-strong); border-radius: 5px; color: var(--ink); background: var(--surface); }
+.board-task-assignment .button { max-width: 100%; white-space: normal; }
+.board-task-assignment .board-assignment-error { color: var(--danger); }
+
 .task-card[draggable='true'] {
   cursor: grab;
 }

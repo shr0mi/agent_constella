@@ -24,7 +24,7 @@ type Binding = { projectId: string; localProjectId: string; organizationId: stri
 type Settings = { config?: z.infer<typeof teamConfigSchema>; bindings: Binding[] }
 const empty = (): TeamSnapshot => ({ organizations: [], members: [], invitations: [], runners: [], projects: [], tasks: [], jobs: [], events: [], localProjects: [], bindings: [], syncing: false })
 const publicTables = ['team_organizations', 'team_members', 'team_invitations', 'team_runners', 'team_projects', 'team_tasks', 'team_commands', 'team_events']
-const publicRPCs = new Set(['team_create_organization', 'team_invite', 'team_accept_invitation', 'team_set_member', 'team_set_level', 'team_set_runner'])
+const publicRPCs = new Set(['team_create_organization', 'team_invite', 'team_accept_invitation', 'team_set_member', 'team_set_level', 'team_set_runner', 'team_set_username'])
 
 export function validateTeamConfig(raw: unknown) {
   const value = teamConfigSchema.parse(raw)
@@ -227,33 +227,35 @@ export class TeamService {
         throw new Error('Remove embedded credentials and query parameters from the origin URL before sharing. Use your Git credential manager or SSH key instead.')
       }
     }
-    if(input.distributed){
-      if(!repository)throw new Error('Set an origin remote and publish the project’s development branch before sharing distributed work.')
-      await exec('git',['-C',project.repoPath,'fetch','origin',`refs/heads/${input.targetBranch}`],{timeout:30000,env:{...process.env,GIT_TERMINAL_PROMPT:'0'}})
-      await exec('git',['-C',project.repoPath,'merge-base','--is-ancestor','HEAD','FETCH_HEAD']).catch(()=>{throw new Error('Publish your committed project base to the approved development branch first. Sharing does not push or include uncommitted local files.')})
+    // Sharing a distributed plan requires no remote, published base, or local branch change.
+    // The original designated-runner branch behavior is retained.
+    if (!input.distributed) {
+      const branch = (await exec('git', ['-C', project.repoPath, 'branch', '--show-current'])).stdout.trim()
+      if (branch !== input.targetBranch) {
+        const exists = await exec('git', ['-C', project.repoPath, 'show-ref', '--verify', `refs/heads/${input.targetBranch}`]).then(() => true).catch(() => false)
+        await exec('git', ['-C', project.repoPath, 'switch', ...(exists ? [] : ['--create']), input.targetBranch])
+      }
     }
-    const branch = (await exec('git', ['-C', project.repoPath, 'branch', '--show-current'])).stdout.trim()
-    if (branch !== input.targetBranch) {
-      const exists = await exec('git', ['-C', project.repoPath, 'show-ref', '--verify', `refs/heads/${input.targetBranch}`]).then(() => true).catch(() => false)
-      await exec('git', ['-C', project.repoPath, 'switch', ...(exists ? [] : ['--create']), input.targetBranch])
-    }
-    const runnerId = randomUUID(), secret = randomBytes(32).toString('hex')
-    await this.call('team_register_runner', { org: input.organizationId, runner: runnerId, runner_name: input.name || hostname(), secret })
     const existing = this.state.projects.find(p => p.id === project.id)
     if (existing) throw new Error('This project is already shared. Re-enable its original runner instead of publishing a second copy.')
+    const runnerId = randomUUID(), secret = randomBytes(32).toString('hex')
+    await this.call('team_register_runner', { org: input.organizationId, runner: runnerId, runner_name: input.name || hostname(), secret })
     await this.call('team_create_project', { org: input.organizationId, project: project.id, project_name: project.name, repository, target: input.targetBranch, runner: runnerId })
     this.secrets[`runner:${runnerId}`] = secret
     this.settings.bindings.push({ organizationId: input.organizationId, projectId: project.id, localProjectId: project.id, runnerId, enabled: true })
-    this.save(); await this.refresh(); await this.tick()
-    if(input.distributed){await this.enableDistributed(project.id);await this.refresh()}
+    this.save(); await this.refresh()
+    if(input.distributed){
+      await this.enableDistributed(project.id)
+      await this.distributedCommand(this.state.projects.find(p=>p.id===project.id)!,{
+        projectId:project.id,commandId:randomUUID(),action:'project.publishPlan',payload:{},
+      })
+    }else await this.tick()
   }
   private async enableDistributed(projectId:string){
     const binding=this.settings.bindings.find(b=>b.projectId===projectId)
     if(!binding)throw new Error('Connect the existing project’s local checkout first.')
     if(this.workflow.hasActiveProject(binding.localProjectId))throw new Error('Pause local work before enabling distributed execution.')
     const local=this.workspace.getSnapshot().projects.find(p=>p.id===binding.localProjectId)!
-    const shared=this.state.projects.find(p=>p.id===projectId)!
-    await this.distributed.verifyRepository(binding,shared)
     await this.distributedCall(projectId,'enable',{snapshot:{description:local.description,instructions:local.instructions,provider:local.defaultProvider,maxParallelAgents:local.maxParallelAgents,testCommand:local.testCommand}})
     await this.refresh()
     for(const task of this.state.tasks.filter(t=>t.project_id===projectId)){
@@ -267,6 +269,19 @@ export class TeamService {
     const data=input.payload
     let binding=this.settings.bindings.find(b=>b.projectId===project.id)
     if(input.action==='project.distribute'){await this.enableDistributed(project.id);await this.refresh();return {}}
+    if(input.action==='project.repository'){
+      if(!binding || !this.state.runners.some(r=>r.id===binding!.runnerId && r.owner_user_id===this.state.user?.id))throw new Error('Use your own connected computer to attach the code repository.')
+      const local=this.workspace.getSnapshot().projects.find(p=>p.id===binding!.localProjectId)
+      if(!local)throw new Error('Open the local project first.')
+      const repository=await exec('git',['-C',local.repoPath,'remote','get-url','origin']).then(r=>r.stdout.trim()).catch(()=> '')
+      if(!repository)throw new Error('Assignments are available now. To run code later, add an origin remote and publish your starting code to '+project.target_branch+', then connect the repository here.')
+      repositoryIdentity(repository)
+      if(project.repository_url && repositoryIdentity(project.repository_url)!==repositoryIdentity(repository))throw new Error('This project is already connected to a different code repository.')
+      await exec('git',['-C',local.repoPath,'fetch','origin',`refs/heads/${project.target_branch}`],{timeout:30000,env:{...process.env,GIT_TERMINAL_PROMPT:'0'}}).catch(()=>{throw new Error('Publish the starting code to '+project.target_branch+' before connecting it for coding work. Assignments are already saved.')})
+      await exec('git',['-C',local.repoPath,'merge-base','--is-ancestor','HEAD','FETCH_HEAD']).catch(()=>{throw new Error('Publish your committed starting code to '+project.target_branch+' before running nodes. Assignments are already saved.')})
+      if(!project.repository_url)await this.call('team_connect_repository',{project:project.id,repository})
+      await this.refresh();return {}
+    }
     if(input.action==='project.connect'){
       const localProjectId=z.uuid().parse(data.localProjectId),name=z.string().trim().min(1).max(100).parse(data.name)
       if(binding && this.state.runners.some(r=>r.id===binding!.runnerId && r.owner_user_id===this.state.user?.id))throw new Error('This project is already connected on this computer.')
@@ -307,6 +322,10 @@ export class TeamService {
     }
     const task=this.state.tasks.find(t=>t.id===data.taskId && t.project_id===project.id)
     if(!task)throw new Error('Select a shared task.')
+    if(input.action==='task.assign'){
+      const result=await this.call('team_assign_task',{task:task.id,assignee:data.assigneeId ?? null,expected_revision:data.expectedRevision,expected_graph_revision:data.expectedGraphRevision})
+      await this.refresh();return result
+    }
     let result:unknown
     if(input.action==='graph.save'){
       const document=graphDocumentSchema.parse(data.document)

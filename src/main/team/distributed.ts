@@ -72,15 +72,17 @@ export class DistributedWork {
   private save(){const file=join(this.directory,'local-runs.json');writeFileSync(file+'.tmp',JSON.stringify([...this.runs.values()].map(r=>r.saved)),{mode:0o600});renameSync(file+'.tmp',file);this.changed()}
   private local(binding:TeamBinding){const p=this.workspace.getSnapshot().projects.find(p=>p.id===binding.localProjectId);if(!p)throw new Error('Connect an available local checkout first.');return p}
   async verifyRepository(binding:TeamBinding,project:TeamProject){
+    if(!project.repository_url)throw new Error('This project is ready for assigning nodes. Before running code, an Admin must connect its Git repository in Team workspace → Work from your computer.')
     const local=this.local(binding)
-    const remote=(await taskGit(local.repoPath,['remote','get-url','origin'])).trim()
+    const remote=await taskGit(local.repoPath,['remote','get-url','origin']).then(r=>r.trim()).catch(()=> '')
+    if(!remote)throw new Error('Git setup is needed to run code, not to assign nodes. Connect this computer to the shared repository before running this step.')
     if(!remote || repositoryIdentity(remote)!==repositoryIdentity(project.repository_url))throw new Error('This checkout has a different origin from the shared project.')
     return local
   }
   private async fetchBase(binding:TeamBinding,project:TeamProject){
     const local=await this.verifyRepository(binding,project)
     if(['main','master'].includes(project.target_branch))throw new Error('Choose the approved development branch; main/master are protected.')
-    await taskGit(local.repoPath,['fetch','origin',`refs/heads/${project.target_branch}`])
+    await taskGit(local.repoPath,['fetch','origin',`refs/heads/${project.target_branch}`]).catch(()=>{throw new Error('Publish the starting code to '+project.target_branch+' before running this step. Your node assignments are already saved.')})
     return commitSchema.parse((await taskGit(local.repoPath,['rev-parse','FETCH_HEAD'])).trim())
   }
   private async importContribution(repo:string,c:Contribution){

@@ -1,6 +1,6 @@
 # Run AgentConstella: original project creation and team node work
 
-Updated 2026-11-29. Supabase is the only hosted application backend. Each teammate works on selected nodes from their own computer. The original personal project and manual/AI planning features remain available.
+Updated 2026-12-07. Supabase is the only hosted application backend. Each teammate works on selected nodes from their own computer. The original personal project and manual/AI planning features remain available.
 
 ## A three-person example
 
@@ -63,7 +63,7 @@ The ignored `.env` here already contains the public Supabase connection. On anot
 2. In **Project settings**, set the brief/instructions, local provider, model defaults, test command and IDE command as appropriate.
 3. Install and sign in to the native coding CLI on this computer if you want agent mode. Check **Connectivity lab**. Manual IDE mode does not require an inference subscription.
 4. Create tasks on the original board and draw their trees manually, or use the original project/task AI manager. Profiles, skills, model/reasoning choices, required files and dependencies remain available.
-5. Before sharing distributed code work, give the project an `origin` remote and publish its committed starting code to the approved development branch, `faiaz` here. Use your normal Git client/credentials. Sharing does not perform this initial push.
+5. Share the project and assign nodes now; Git setup can wait. Before running code, give the project an `origin` remote and publish its committed starting code to the approved development branch, `faiaz` here. Use your normal Git client/credentials. Sharing does not perform this initial push.
 
 The remote URL must not contain embedded passwords/tokens/query parameters. Use a Git credential manager or SSH key. Uncommitted starting files, installed dependencies and ignored `.env` files are not included in shared code. Each worktree needs its own dependencies/environment, or a local bootstrap/test command that installs them.
 
@@ -93,7 +93,7 @@ On the first computer:
 
 1. In team settings, select the local project under **Share a local project**.
 2. Set **Integration branch** to `faiaz` and give this computer a recognizable name.
-3. Choose **Share and authorize this runner**. New sharing through this screen enables distributed mode. It verifies the remote development branch and your committed base; it does not push source.
+3. Choose **Share project for team work**. New sharing enables distributed mode and publishes the task trees for assignment without requiring an origin remote, published branch, or local branch switch. It does not push source.
 
 On every other computer:
 
@@ -103,7 +103,7 @@ On every other computer:
 4. Under **Work from your computer**, select the local clone, name this computer and choose **Connect this checkout**.
 5. Check that **This computer is connected** appears. Configure your own provider/profile/skills/test command locally.
 
-If a project was shared using the older designated-runner mode, an Admin on its authorized original computer can choose **Enable work from multiple computers**. This is explicit; existing projects are not silently converted. Stop active legacy work and ensure the approved branch exists first.
+If a project was shared using the older designated-runner mode, an Admin on its authorized original computer can choose **Enable work from multiple computers**. This is explicit; existing projects are not silently converted. Stop active legacy work first. The approved remote branch is required when code execution starts.
 
 ## 5. Build and publish the shared tree
 
@@ -122,9 +122,15 @@ Set optional responsibility/reviewer through **Edit task and responsibility**. A
 
 ## Assign nodes and set the hierarchy
 
+For one person to own the whole task, use **Assign whole task → Teammate for all nodes → Assign task and all nodes** in the original graph sidebar or the shared task. This saves task responsibility and assigns every current work/review node together. It replaces individual assignments, respects the same hierarchy, and is blocked while work is active. You can still change individual node assignments afterward; reapply whole-task assignment to include nodes added later.
+
+On the original project board, every task card also shows **Assigned to [username/email]** (or **Unassigned**) and an **Assign task** control. Expand it to choose the teammate and assign the whole task. If the project is not shared, choose a team and **Share project to assign** there; if this is a new local task in a shared project, an Admin can **Publish local tasks** from the same card. No Git setup is required for these planning actions.
+
+Each person can open **Team workspace → team settings → Your username → Save username**. Usernames are unique within a team and use 2–32 letters, numbers, dots, underscores or hyphens. Task/node labels and assignee menus show the username; until one is saved, they show the short part of the email before `@`. Email remains the sign-in and invitation address.
+
 1. An Admin opens team settings and sets each Member’s **Level** to **Junior** or **Senior**. New Members default to Junior; signup cannot choose or promote a level.
-2. Select a work or review node in Team workspace.
-3. Under **Node assignment → Assigned teammate**, choose the person. The selection saves immediately and appears on the shared tree.
+2. Select a work or review node in the original project graph or in Team workspace. In the original graph, open its **Step** tab. If the project is not shared yet, an Admin can choose a team and click **Share project with team**. Sharing the tree and assigning nodes require no origin remote, published branch, or local branch switch. The intended integration branch remains `faiaz`.
+3. Under **Node assignment → Assigned teammate**, choose the person. The selection saves immediately and appears on both graphs. Save and publish new or changed node settings before assigning them. Assignment remains separate from the node's coding-agent profile; distributed execution still uses Team workspace's selected-node controls.
 4. Admins can assign anyone. Seniors can assign themselves or Juniors on nodes they may manage. Juniors can claim an unassigned node for themselves or manage their own assignment.
 5. Stop an active attempt before reassigning it. Changing an assignment does not erase its code evidence.
 6. Edit permitted node prompts/criteria and save the workflow. Shared tree changes invalidate prior task results and are blocked during active work. Structure changes require Admin or a Senior who can manage the existing work; original editor/AI planning publication goes through the same database authorization.
@@ -132,6 +138,8 @@ Set optional responsibility/reviewer through **Edit task and responsibility**. A
 The hierarchy governs shared-app changes. GitHub permissions still govern direct Git pushes, and the app does not control edits to somebody’s filesystem. Review assignment and task reviewer restrictions both apply; higher-level teammates can override a lower-level reviewer.
 
 ## 6. Work on a node from your computer
+
+Before running code, set up the shared repository and publish its starting code to the integration branch. For a project shared before Git setup, its Admin selects **Work from your computer → Connect repository for coding** on the original computer. This attaches its origin without replacing the saved tree or assignments. Teammates then connect their own clones. Planning, task responsibility and node assignment remain available before this setup.
 
 1. Select the task and a ready agent node, using the canvas or **Selected workflow step**.
 2. Under **Work on this computer**, choose **Use my local coding agent** or **Work manually in my IDE**. In agent mode choose the node profile or a local override. Missing local profiles/skills must be configured or changed explicitly.

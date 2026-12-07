@@ -52,6 +52,8 @@ import {
   workspaceAction,
 } from './workspace-store'
 import { useCatalog } from './catalog-store'
+import { useGraphTeam } from './GraphTeamAssignment'
+import { BoardTaskAssignment } from './BoardTaskAssignment'
 
 const columns: { id: TaskStatus; title: string; caption: string }[] = [
   { id: 'todo', title: 'To Do', caption: 'Planned, not started yet' },
@@ -423,6 +425,7 @@ function LoadingWorkspace() {
 
 export function ProjectBoardPage() {
   const { projectId } = useParams()
+  const team = useGraphTeam(projectId ?? '', '')
   const { snapshot, loading, pending } = useWorkspaceStore()
   const project = snapshot?.projects.find((project) => project.id === projectId)
   const [editor, setEditor] = useState<Task | TaskStatus | null>(null)
@@ -821,6 +824,7 @@ export function ProjectBoardPage() {
                             .join(', ')}
                         </p>
                       )}
+                      <BoardTaskAssignment team={team} projectId={project.id} taskId={task.id} blocked={pending > 0} />
                       <div className="task-card-actions">
                         <Link
                           className="task-graph-link"
