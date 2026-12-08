@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { TeamBridge, TeamProject, TeamSnapshot, TeamTask } from '../../shared/team'
-import { memberName, canEditTeamTask, canEditTeamNode, canWorkTeamNode, canManageMember, memberRank, nodeAssignment, teamMember } from '../../shared/team-permissions'
+import { memberName, canAssignTeamTask, taskAssignmentRestricted, canEditTeamNode, canWorkTeamNode, canManageMember, memberRank, nodeAssignment, teamMember } from '../../shared/team-permissions'
 import type { WorkflowNode } from '../../shared/graph'
 
 type Request=(action:Parameters<TeamBridge['command']>[0]['action'],payload:Record<string,unknown>)=>Promise<void>
@@ -9,17 +9,21 @@ export function TaskAssignmentControl({state,task,busy,request}:{state:TeamSnaps
   const [selected,setSelected]=useState(task.assignee_id ?? '')
   useEffect(()=>setSelected(task.assignee_id ?? ''),[task.id,task.assignee_id])
   const actor=teamMember(state,task.organization_id)
-  if(!canEditTeamTask(state,task))return null
+  const editable=canAssignTeamTask(state,task)
+  const owner=state.members.find(m=>m.organization_id===task.organization_id && m.user_id===task.assignee_id)
   const active=state.attempts?.some(a=>a.task_id===task.id && a.state==='running') || state.merges?.some(m=>m.task_id===task.id && m.state==='running')
   const disabled=busy || active || task.status==='done' || !!task.archived_at
   return <section className="team-task-assignment" aria-label="Whole task assignment">
-    <h3>Assign whole task</h3>
+    <h3>{editable?'Assign whole task':'Task assignment'}</h3>
+    <p>Responsible: {owner?.username || owner?.email || (task.assignee_id?'Former teammate':'Unassigned')}</p>
+    {editable ? <>
     <p>Applies to every current work and review node, replacing their individual assignments.</p>
     <label>Teammate for all nodes<select value={selected} disabled={disabled} onChange={e=>setSelected(e.target.value)}>
       <option value="">Unassigned</option>{state.members.filter(m=>m.organization_id===task.organization_id && memberRank(m)>0 && canManageMember(actor,m)).map(m=><option key={m.user_id} value={m.user_id}>{memberName(m)}</option>)}
     </select></label>
     <button className="button secondary" disabled={disabled} onClick={()=>void request('task.assign',{taskId:task.id,assigneeId:selected || null,expectedRevision:task.revision,expectedGraphRevision:task.graph_version ?? 1})}>Assign task and all nodes</button>
     {active && <p>Stop active work before changing the whole task assignment.</p>}
+    </> : <p>{taskAssignmentRestricted}</p>}
   </section>
 }
 

@@ -122,9 +122,13 @@ Set optional responsibility/reviewer through **Edit task and responsibility**. A
 
 ## Assign nodes and set the hierarchy
 
+Whole-task assignment and changes to the responsible person require an Admin or an eligible Senior. Juniors retain the ability to view assignments, edit/run their own nodes, work manually or through their local agent, and submit results. This restriction does not change individual node permissions or make Juniors Viewers.
+
 For one person to own the whole task, use **Assign whole task → Teammate for all nodes → Assign task and all nodes** in the original graph sidebar or the shared task. This saves task responsibility and assigns every current work/review node together. It replaces individual assignments, respects the same hierarchy, and is blocked while work is active. You can still change individual node assignments afterward; reapply whole-task assignment to include nodes added later.
 
 On the original project board, every task card also shows **Assigned to [username/email]** (or **Unassigned**) and an **Assign task** control. Expand it to choose the teammate and assign the whole task. If the project is not shared, choose a team and **Share project to assign** there; if this is a new local task in a shared project, an Admin can **Publish local tasks** from the same card. No Git setup is required for these planning actions.
+
+All members of the same team can view task and node owners, including Juniors without reassignment permission. Switching accounts on a computer retains read-only access to the linked shared plan for authorized teammates; it does not grant access to another person's coding sessions. On another computer, shared plans are available in Team workspace before connecting a coding checkout.
 
 Each person can open **Team workspace → team settings → Your username → Save username**. Usernames are unique within a team and use 2–32 letters, numbers, dots, underscores or hyphens. Task/node labels and assignee menus show the username; until one is saved, they show the short part of the email before `@`. Email remains the sign-in and invitation address.
 

@@ -1,6 +1,6 @@
 # Team database deployment and tests
 
-The active project is AgentConstella (`wqxmupkwiwkqwefiqtru`). All seven files under `migrations` are deployed; their versions match the hosted migration history:
+The active project is AgentConstella (`wqxmupkwiwkqwefiqtru`). All eight files under `migrations` are deployed; their versions match the hosted migration history:
 
 1. `20261128151935_team_orchestration.sql`: Auth/team/legacy orchestration foundation.
 2. `20261128170208_distributed_nodes.sql`: multiple devices, per-node attempts, shared scheduling/review, private contributions and final integration.
@@ -9,6 +9,7 @@ The active project is AgentConstella (`wqxmupkwiwkqwefiqtru`). All seven files u
 5. `20261129155414_hierarchy_rpc_boundary.sql`: unprivileged public hierarchy RPC with an authenticated Admin-only private implementation.
 6. `20261207155147_optional_repository_for_assignments.sql`: connect a code repository after planning and node assignments, without replacing the saved plan or weakening team permissions.
 7. `20261207160159_task_assignment_usernames.sql`: team usernames and atomic whole-task assignment using the existing node hierarchy.
+8. `20261208160605_restrict_whole_task_assignment.sql`: restrict whole-task assignment to Admins and eligible Seniors; preserve Junior execution and individual node permissions.
 
 Apply migrations in filename order to a fresh Supabase environment. Supabase already supplies Auth/Storage roles and schemas. Use the Supabase CLI to create future migration filenames and keep applied migrations immutable.
 
@@ -33,6 +34,7 @@ psql -d constella_team_check -v ON_ERROR_STOP=1 -f supabase/migrations/202611291
 psql -d constella_team_check -v ON_ERROR_STOP=1 -f supabase/migrations/20261129155414_hierarchy_rpc_boundary.sql
 psql -d constella_team_check -v ON_ERROR_STOP=1 -f supabase/migrations/20261207155147_optional_repository_for_assignments.sql
 psql -d constella_team_check -v ON_ERROR_STOP=1 -f supabase/migrations/20261207160159_task_assignment_usernames.sql
+psql -d constella_team_check -v ON_ERROR_STOP=1 -f supabase/migrations/20261208160605_restrict_whole_task_assignment.sql
 psql -d constella_team_check -v ON_ERROR_STOP=1 -f supabase/tests/team_orchestration.sql
 psql -d constella_team_check -v ON_ERROR_STOP=1 -f supabase/tests/distributed_nodes.sql
 psql -d constella_team_check -v ON_ERROR_STOP=1 -f supabase/tests/node_assignments_hierarchy.sql

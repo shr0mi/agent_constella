@@ -1,4 +1,4 @@
-import { canWorkTeamNode } from '../../shared/team-permissions'
+import { canAssignTeamTask, canWorkTeamNode, taskAssignmentRestricted } from '../../shared/team-permissions'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { randomBytes, randomUUID, createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
@@ -120,6 +120,10 @@ export class TeamService {
     return { ...this.state,
       ...(config ? { config: { ...config, dashboardUrl: this.dashboardUrl() } } : {}),
       localProjects: this.workspace.getSnapshot().projects.map(({ id, name }) => ({ id, name })),
+      projectLinks: this.settings.bindings.filter(b=>
+        this.state.user && this.state.projects.some(p=>p.id===b.projectId) &&
+        this.state.members.some(m=>m.organization_id===b.organizationId && m.user_id===this.state.user?.id)
+      ).map(({projectId,localProjectId})=>({projectId,localProjectId})),
       bindings: this.settings.bindings.filter(b=>!this.state.projects.some(p=>p.id===b.projectId && p.execution_mode==='distributed') || this.state.runners.some(r=>r.id===b.runnerId && r.owner_user_id===this.state.user?.id)).map(({ projectId, localProjectId, enabled, runnerId }) => ({ projectId, localProjectId, enabled, runnerId })),
       localRuns:this.distributed.snapshot().filter(r=>this.state.attempts?.some(a=>a.id===r.id && a.owner_id===this.state.user?.id)),
       localProfiles:this.distributedOptions.catalog ? [...new Map([null,...this.settings.bindings.map(b=>b.localProjectId).filter(id=>this.workspace.getSnapshot().projects.some(p=>p.id===id))].flatMap(projectId=>this.distributedOptions.catalog!.getSnapshot({projectId}).profiles).filter(p=>!p.removedAt).map(p=>[p.id,p])).values()].map(({id,projectId,name})=>({id,projectId,name})) : [],
@@ -199,6 +203,8 @@ export class TeamService {
   }
   async updateTask(input: { taskId: string; revision: number; title: string; description: string; acceptanceCriteria: string; assigneeId: string | null; reviewerId: string | null }) {
     z.uuid().parse(input.taskId)
+    const task=this.state.tasks.find(t=>t.id===input.taskId)
+    if(task && (task.assignee_id ?? null)!==input.assigneeId && !canAssignTeamTask(this.snapshot(),task))throw new Error(taskAssignmentRestricted)
     const { data, error } = await this.cloud().from('team_tasks').update({ title: input.title, description: input.description, acceptance_criteria: input.acceptanceCriteria, assignee_id: input.assigneeId, reviewer_id: input.reviewerId }).eq('id', input.taskId).eq('revision', input.revision).select('id')
     if (error) throw new Error(error.message)
     if (!data?.length) throw new Error('This task changed or you do not have editing permission. Refresh and review your draft.')
@@ -323,6 +329,7 @@ export class TeamService {
     const task=this.state.tasks.find(t=>t.id===data.taskId && t.project_id===project.id)
     if(!task)throw new Error('Select a shared task.')
     if(input.action==='task.assign'){
+      if(!canAssignTeamTask(this.snapshot(),task))throw new Error(taskAssignmentRestricted)
       const result=await this.call('team_assign_task',{task:task.id,assignee:data.assigneeId ?? null,expected_revision:data.expectedRevision,expected_graph_revision:data.expectedGraphRevision})
       await this.refresh();return result
     }

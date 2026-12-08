@@ -8,7 +8,7 @@ import { validateTopology } from '../../shared/graph-validation'
 import { unwrap } from './store'
 import './team.css'
 import { TeamAuth } from './TeamAuth'
-import { memberName, canEditTeamNode, canStructureTeamTree, canEditTeamTask, nodeAssignment } from '../../shared/team-permissions'
+import { canAssignTeamTask, taskAssignmentRestricted, memberName, canEditTeamNode, canStructureTeamTree, canEditTeamTask, nodeAssignment } from '../../shared/team-permissions'
 import { DistributedConnection, DistributedNode, NodeAssignmentControl, TaskAssignmentControl } from './TeamDistributed'
 
 const connectionDefaults = { url: '', publicKey: '' }
@@ -119,7 +119,7 @@ export function TeamPage() {
               {task.acceptance_criteria && <p><strong>Acceptance criteria:</strong> {task.acceptance_criteria}</p>}
               <p>Responsible: {memberName(state.members.find(m => m.user_id === task.assignee_id)) ?? 'Unassigned'} · Reviewer: {memberName(state.members.find(m => m.user_id === task.reviewer_id)) ?? 'Any authorized reviewer'}</p>
               {project?.execution_mode==='distributed' && <TaskAssignmentControl state={state} task={task} busy={busy || hasDraft} request={(action,payload)=>act(()=>command(action,payload),'Task and all node assignments saved.')} />}
-              {editable && (project?.execution_mode!=='distributed' || canEditTeamTask(state,task)) && <TeamTaskEditor key={draftKey+':task'} cacheKey={draftKey+':task'} reportDirty={reportDirty} task={task} members={state.members.filter(m => m.organization_id === organizationId && m.role !== 'viewer')} busy={busy} save={input => act(() => unwrap(api().updateTask(input)), 'Task inputs saved. Refresh and review the current workflow before executing.')} />}
+              {editable && (project?.execution_mode!=='distributed' || canEditTeamTask(state,task)) && <TeamTaskEditor key={draftKey+':task'} cacheKey={draftKey+':task'} reportDirty={reportDirty} task={task} canAssign={canAssignTeamTask(state,task)} members={state.members.filter(m => m.organization_id === organizationId && m.role !== 'viewer')} busy={busy} save={input => act(() => unwrap(api().updateTask(input)), 'Task inputs saved. Refresh and review the current workflow before executing.')} />}
               {project?.execution_mode==='distributed' && !canEditTeamTask(state,task) && taskDraftCache.get(draftKey+':task')?.dirty && <p className="team-blocker">Your retained task draft cannot be published with your current permissions. <button className="button secondary" onClick={()=>{taskDraftCache.delete(draftKey+':task');reportDirty(draftKey+':task',false)}}>Discard task draft</button></p>}
               {!!task.dependency_ids.length && <p>Depends on: {task.dependency_ids.map(id => tasks.find(t => t.id === id)?.title ?? id).join(', ')}</p>}
               <div className="team-actions">
@@ -163,7 +163,7 @@ function ProjectStatus({ project, state, admin, busy, toggle }: { project: TeamP
   return <div className="team-runner-status"><Monitor size={16}/><span><strong>{runner?.name ?? 'Runner'}</strong> · {runner?.enabled ? online ? 'Online' : 'Offline — keep the runner app open' : 'Disabled'}</span><span>Target: <code>{project.target_branch}</code></span>{admin && <button className="button secondary" disabled={busy} onClick={toggle}>{runner?.enabled ? 'Disable runner' : 'Enable runner'}</button>}</div>
 }
 
-function TeamTaskEditor({ task, members, busy, save,cacheKey,reportDirty }: { task: TeamTask; members: TeamSnapshot['members']; busy: boolean; save(input: Parameters<TeamBridge['updateTask']>[0]): Promise<void>; cacheKey:string;reportDirty(key:string,dirty:boolean):void }) {
+function TeamTaskEditor({ task, canAssign, members, busy, save,cacheKey,reportDirty }: { task: TeamTask; canAssign:boolean; members: TeamSnapshot['members']; busy: boolean; save(input: Parameters<TeamBridge['updateTask']>[0]): Promise<void>; cacheKey:string;reportDirty(key:string,dirty:boolean):void }) {
   const fromTask = ():TaskDraft => ({title:task.title,description:task.description,criteria:task.acceptance_criteria,assignee:task.assignee_id ?? '',reviewer:task.reviewer_id ?? '',revision:task.revision,dirty:false})
   const [draft,setDraft] = useState<TaskDraft>(() => taskDraftCache.get(cacheKey) ?? fromTask())
   const change = (patch:Partial<TaskDraft>) => { const next={...draft,...patch,dirty:true};taskDraftCache.set(cacheKey,next);setDraft(next);reportDirty(cacheKey,true) }
@@ -180,7 +180,8 @@ function TeamTaskEditor({ task, members, busy, save,cacheKey,reportDirty }: { ta
       <label>Title<input value={title} maxLength={180} required onChange={e => change({title:e.target.value})}/></label>
       <label>Description<textarea value={description} maxLength={30000} onChange={e => change({description:e.target.value})}/></label>
       <label>Acceptance criteria<textarea value={criteria} maxLength={20000} onChange={e => change({criteria:e.target.value})}/></label>
-      <div className="team-form-row"><label>Responsible person<select value={assignee} onChange={e => change({assignee:e.target.value})}><option value="">Unassigned</option>{members.map(m => <option value={m.user_id} key={m.user_id}>{memberName(m)}</option>)}</select></label><label>Reviewer<select value={reviewer} onChange={e => change({reviewer:e.target.value})}><option value="">Any authorized reviewer</option>{members.map(m => <option value={m.user_id} key={m.user_id}>{memberName(m)}</option>)}</select></label></div>
+      <div className="team-form-row"><label>Responsible person<select disabled={!canAssign || busy} value={assignee} onChange={e => change({assignee:e.target.value})}><option value="">Unassigned</option>{members.map(m => <option value={m.user_id} key={m.user_id}>{memberName(m)}</option>)}</select></label><label>Reviewer<select value={reviewer} onChange={e => change({reviewer:e.target.value})}><option value="">Any authorized reviewer</option>{members.map(m => <option value={m.user_id} key={m.user_id}>{memberName(m)}</option>)}</select></label></div>
+      {!canAssign && <p>{taskAssignmentRestricted}</p>}
       <div className="team-actions"><button className="button secondary" disabled={busy}>Save task</button><button className="button secondary" type="button" onClick={() => { const next=fromTask();taskDraftCache.set(cacheKey,next);setDraft(next);reportDirty(cacheKey,false) }}>Reload latest values</button></div>
     </form>
   </details>

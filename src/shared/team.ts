@@ -68,6 +68,8 @@ export interface TeamSnapshot {
   runners: TeamRunner[]; projects: TeamProject[]; tasks: TeamTask[]; jobs: TeamJob[]; events: TeamEvent[]
   localProjects: { id: string; name: string }[]
   bindings: { projectId: string; localProjectId: string; enabled: boolean; runnerId?:string }[]
+  // Read-only plan associations; these grant no runner or execution access.
+  projectLinks?: { projectId: string; localProjectId: string }[]
   syncing: boolean; lastError?: string; lastRefreshedAt?: string
   nodeAssignments?:TeamNodeAssignment[]
   attempts?:TeamAttempt[]

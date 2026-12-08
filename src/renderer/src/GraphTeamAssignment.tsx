@@ -57,8 +57,9 @@ export function useGraphTeam(projectId: string, taskId: string) {
     return () => { alive = false; unsubscribe() }
   }, [])
 
-  const binding = state?.bindings.find(b => b.localProjectId === projectId)
-  const project = state?.projects.find(p => p.id === binding?.projectId)
+  const link = state?.projectLinks?.find(p => p.localProjectId === projectId)
+    ?? state?.bindings.find(b => b.localProjectId === projectId)
+  const project = state?.projects.find(p => p.id === (link?.projectId ?? projectId))
   const task = state?.tasks.find(t => t.project_id === project?.id && (t.id === taskId || t.local_id === taskId))
   return { state, project, task, loading, error, refresh }
 }

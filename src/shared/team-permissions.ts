@@ -32,3 +32,9 @@ export function canEditTeamTask(state:TeamSnapshot,task:TeamTask):boolean {
   const actor=teamMember(state,task.organization_id)
   return canManageMember(actor,teamMember(state,task.organization_id,task.assignee_id ?? task.created_by)) && (task.graph?.nodes.every(n=>['start','end'].includes(n.type) || !nodeAssignment(state,task.id,n.id)?.assignee_id || canEditTeamNode(state,task,n.id)) ?? true)
 }
+
+export const taskAssignmentRestricted = 'You do not have permission to assign or reassign this task. Please contact your team lead.'
+
+export function canAssignTeamTask(state:TeamSnapshot,task:TeamTask):boolean {
+  return memberRank(teamMember(state,task.organization_id))>=2 && canEditTeamTask(state,task)
+}

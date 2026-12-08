@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { UserRound } from 'lucide-react'
-import { canEditTeamTask } from '../../shared/team-permissions'
 import type { TeamBridge } from '../../shared/team'
 import { useGraphTeam } from './GraphTeamAssignment'
 import { TaskAssignmentControl } from './TeamDistributed'
@@ -30,7 +29,7 @@ export function BoardTaskAssignment({team,projectId,taskId,blocked}:{
   }
   return <div className="board-task-assignment" draggable={false} onDragStart={e=>{e.preventDefault();e.stopPropagation()}}>
     <p className="board-task-owner" title={person?.email}>
-      <UserRound size={13}/><span>{loading?'Loading assignment…':task?.assignee_id?`Assigned to ${person?.username || person?.email || 'Former teammate'}`:'Unassigned'}</span>
+      <UserRound size={13}/><span>{loading?'Loading assignment…':error?'Assignment unavailable':task?.assignee_id?`Assigned to ${person?.username || person?.email || 'Former teammate'}`:'Unassigned'}</span>
     </p>
     <details>
       <summary>Assign task</summary>
@@ -44,7 +43,7 @@ export function BoardTaskAssignment({team,projectId,taskId,blocked}:{
         </>:project.execution_mode!=='distributed'?<Link to="/team">Enable node assignments in Team workspace</Link>:!task?<>
           <p>Publish your new local tasks to assign them to teammates.</p>
           {admin?<button className="button secondary" disabled={busy || blocked} onClick={()=>void request('project.publishPlan',{})}>Publish local tasks</button>:<p>A team Admin can publish this task.</p>}
-        </>:canEditTeamTask(state,task)?<TaskAssignmentControl state={state} task={task} busy={busy || blocked} request={request}/>:<p>Your team permissions allow viewing this assignment.</p>}
+        </>:<TaskAssignmentControl state={state} task={task} busy={busy || blocked} request={request}/>}
       {message && <p role="status">{message}</p>}{failure && <p className="board-assignment-error" role="alert">{failure}</p>}
     </details>
   </div>
