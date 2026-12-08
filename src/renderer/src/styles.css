@@ -1493,6 +1493,24 @@ h1 {
   font-size: 11px;
 }
 
+.topbar-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: min(34ch, 36vw);
+  padding: 6px 9px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 12px;
+  text-decoration: none;
+  flex-shrink: 1;
+}
+.topbar-account svg { flex-shrink: 0; }
+.topbar-account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-account:hover { background: var(--surface-subtle); }
+.topbar-account:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 .page-heading > div:first-child {
   min-width: 0;
 }

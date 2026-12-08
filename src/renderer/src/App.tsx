@@ -51,6 +51,7 @@ import { useCatalog } from './catalog-store'
 import { SkillSelector } from './components/CatalogSelectors'
 import { TaskGraphPage } from './TaskGraph'
 import { SidebarSessions } from './components/SidebarSessions'
+import { AccountIndicator } from './AccountIndicator'
 
 function FailureNotice({
   failure,
@@ -506,6 +507,7 @@ export function App() {
             return <strong>{pageName}</strong>
           })()}
           <span className="topbar-spacer" />
+          <AccountIndicator />
           <span className="topbar-local"><HardDrive size={13} /> Local workspace</span>
         </header>
         <div className="global-errors">
